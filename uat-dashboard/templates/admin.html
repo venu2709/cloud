@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>UAT CR Tracker — Admin Panel</title>
+  <link rel="stylesheet" href="/static/style.css"/>
+</head>
+<body>
+
+<!-- Loading -->
+<div class="spinner-overlay hidden" id="loadingOverlay">
+  <div class="spinner"></div>
+</div>
+
+<!-- Header -->
+<header class="header">
+  <div class="header-left">
+    <div class="logo">CR</div>
+    <div>
+      <div class="header-title">Admin Panel</div>
+      <div class="header-subtitle">// CR Management Console</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="live-clock" id="liveClock">00:00:00</div>
+    <a href="/" class="btn btn-ghost">← Dashboard</a>
+    <button class="btn btn-danger" id="logoutBtn" onclick="logout()" style="display:none">⏻ Logout</button>
+  </div>
+</header>
+
+<main class="main">
+
+  <!-- Login Card (shown when not authenticated) -->
+  <div id="loginSection" style="display:flex;align-items:center;justify-content:center;min-height:70vh;">
+    <div class="card" style="max-width:380px;width:100%;">
+      <div style="text-align:center;margin-bottom:1.5rem;">
+        <div style="font-size:2.5rem;margin-bottom:0.5rem;">🔐</div>
+        <div class="modal-title" style="justify-content:center;font-size:1.2rem;">Admin Login</div>
+        <p style="font-size:0.8rem;color:var(--text-secondary);">Enter your credentials to access the admin panel</p>
+      </div>
+      <div class="form-group">
+        <label>Username</label>
+        <input type="text" id="loginUser" placeholder="admin" autocomplete="username"/>
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="loginPass" placeholder="••••••••" autocomplete="current-password"
+               onkeydown="if(event.key==='Enter') doLogin()"/>
+      </div>
+      <div class="error-msg" id="loginError"></div>
+      <button class="btn btn-primary" style="width:100%;margin-top:1rem;justify-content:center;padding:0.7rem" onclick="doLogin()">Login</button>
+    </div>
+  </div>
+
+  <!-- Admin Content (shown after login) -->
+  <div id="adminSection" style="display:none">
+
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.2rem;">
+      <div class="section-title" style="margin:0">CR Management</div>
+      <button class="btn btn-success" onclick="openAddModal()">＋ Add New CR</button>
+    </div>
+
+    <!-- Filters -->
+    <div class="filters-bar" style="margin-bottom:1rem">
+      <div class="filter-group">
+        <label>Environment</label>
+        <select id="aFilterEnv"><option value="">All</option></select>
+      </div>
+      <div class="filter-group">
+        <label>Status</label>
+        <select id="aFilterStatus"><option value="">All</option></select>
+      </div>
+      <div class="search-wrapper">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="aSearchInput" placeholder="Search CR ID or Name..."/>
+      </div>
+      <button class="btn btn-ghost" onclick="resetAdminFilters()">↺ Reset</button>
+    </div>
+
+    <!-- Table -->
+    <div class="table-card">
+      <div class="table-header">
+        <div class="card-title" style="margin:0">All Change Requests</div>
+        <div class="table-count">Total: <span id="aRowCount" style="color:var(--accent-cyan);font-family:'JetBrains Mono',monospace;font-weight:700">0</span></div>
+      </div>
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>CR ID</th>
+              <th>CR Name</th>
+              <th>Environment</th>
+              <th>User Group</th>
+              <th>Status</th>
+              <th>Updated</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="adminTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<!-- ── Add / Edit Modal ── -->
+<div class="modal-overlay hidden" id="crModal">
+  <div class="modal" style="max-width:500px">
+    <div class="modal-title"><span class="icon" id="modalIcon">📝</span><span id="modalTitle">Add CR</span></div>
+    <div class="form-group">
+      <label>CR ID *</label>
+      <input type="text" id="fCrId" placeholder="e.g. CR-2024-031"/>
+    </div>
+    <div class="form-group">
+      <label>CR Name *</label>
+      <input type="text" id="fCrName" placeholder="Short name for this CR"/>
+    </div>
+    <div class="form-group">
+      <label>Description</label>
+      <textarea id="fDesc" placeholder="What does this CR do?"></textarea>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.8rem">
+      <div class="form-group">
+        <label>Environment *</label>
+        <select id="fEnv">
+          <option value="">Select...</option>
+          <option>UAT01</option><option>UAT02</option><option>UAT03</option>
+          <option>UAT04</option><option>UAT05</option><option>UAT06</option>
+          <option>UAT07</option><option>UAT08</option><option>UAT09</option>
+          <option>UAT10</option><option>UAT11</option><option>UAT12</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>User Group *</label>
+        <select id="fGroup">
+          <option value="">Select...</option>
+          <option>Finance Team</option><option>HR Team</option>
+          <option>IT Operations</option><option>Security Team</option>
+          <option>Supply Chain Team</option><option>Customer Success</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Status *</label>
+      <select id="fStatus">
+        <option value="">Select...</option>
+        <option>Testing Needed</option>
+        <option>Testing In Progress</option>
+        <option>Planned To Move</option>
+        <option>Moved To Prod</option>
+        <option>On Hold</option>
+        <option>Failed</option>
+      </select>
+    </div>
+    <div class="error-msg" id="modalError"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" id="modalSaveBtn" onclick="saveCR()">Save CR</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Delete Confirm Modal ── -->
+<div class="modal-overlay hidden" id="deleteModal">
+  <div class="modal" style="max-width:380px;text-align:center">
+    <div style="font-size:2.5rem;margin-bottom:0.8rem">⚠️</div>
+    <div class="modal-title" style="justify-content:center">Confirm Delete</div>
+    <p style="font-size:0.84rem;color:var(--text-secondary);margin-bottom:1.4rem">
+      Are you sure you want to delete <strong id="deleteCrIdLabel" style="color:var(--accent-cyan)"></strong>?
+      This action cannot be undone.
+    </p>
+    <div class="modal-actions" style="justify-content:center">
+      <button class="btn btn-ghost" onclick="closeDeleteModal()">Cancel</button>
+      <button class="btn btn-danger" onclick="confirmDelete()">Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast hidden" id="toast"></div>
+
+<script>
+// ── State ──────────────────────────────────────────────────────
+let adminToken = localStorage.getItem('uatAdminToken') || '';
+let editMode   = false;
+let editCrId   = '';
+let deleteCrId = '';
+let allCRs     = [];
+
+// ── Clock ──────────────────────────────────────────────────────
+function updateClock() {
+  document.getElementById('liveClock').textContent =
+    new Date().toLocaleTimeString('en-IN', {hour12:false});
+}
+setInterval(updateClock, 1000); updateClock();
+
+// ── Auth ───────────────────────────────────────────────────────
+function checkAuth() {
+  if (adminToken) { showAdmin(); }
+}
+
+async function doLogin() {
+  const u = document.getElementById('loginUser').value.trim();
+  const p = document.getElementById('loginPass').value.trim();
+  if (!u || !p) { document.getElementById('loginError').textContent = 'Please enter credentials'; return; }
+  try {
+    const r = await fetch('/api/login', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({username:u, password:p})
+    });
+    const data = await r.json();
+    if (data.success) {
+      adminToken = data.token;
+      localStorage.setItem('uatAdminToken', adminToken);
+      showAdmin();
+    } else {
+      document.getElementById('loginError').textContent = 'Invalid credentials. Try again.';
+    }
+  } catch(e) {
+    document.getElementById('loginError').textContent = 'Server error. Is the backend running?';
+  }
+}
+
+function showAdmin() {
+  document.getElementById('loginSection').style.display = 'none';
+  document.getElementById('adminSection').style.display = 'block';
+  document.getElementById('logoutBtn').style.display = 'flex';
+  loadAdminData();
+}
+
+function logout() {
+  adminToken = ''; localStorage.removeItem('uatAdminToken');
+  location.reload();
+}
+
+// ── Load Data ──────────────────────────────────────────────────
+async function loadAdminData() {
+  try {
+    const r = await fetch('/api/crs');
+    allCRs = await r.json();
+    renderAdminTable(allCRs);
+    loadOptions();
+  } catch(e) { showToast('Failed to load data', true); }
+}
+
+async function loadOptions() {
+  try {
+    const r = await fetch('/api/options');
+    const opts = await r.json();
+    const envSel = document.getElementById('aFilterEnv');
+    opts.environments.forEach(e => {
+      const o = document.createElement('option'); o.value = o.textContent = e; envSel.appendChild(o);
+    });
+    const stSel = document.getElementById('aFilterStatus');
+    opts.statuses.forEach(s => {
+      const o = document.createElement('option'); o.value = o.textContent = s; stSel.appendChild(o);
+    });
+  } catch(e) {}
+}
+
+// ── Render Table ───────────────────────────────────────────────
+function renderAdminTable(crs) {
+  document.getElementById('aRowCount').textContent = crs.length;
+  const tbody = document.getElementById('adminTableBody');
+  if (!crs.length) {
+    tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state"><div class="empty-icon">🔍</div><p>No records found</p></div></td></tr>`;
+    return;
+  }
+  tbody.innerHTML = crs.map(cr => `
+    <tr>
+      <td><span class="cr-id">${cr.CR_ID}</span></td>
+      <td><span class="cr-name">${cr.CR_NAME}</span></td>
+      <td><span class="env-badge">${cr.ENVIRONMENT}</span></td>
+      <td><span class="group-badge">${cr.USER_GROUP}</span></td>
+      <td>${statusBadge(cr.STATUS)}</td>
+      <td style="color:var(--text-secondary);font-size:0.78rem">${cr.UPDATED_DATE||''}</td>
+      <td>
+        <div style="display:flex;gap:0.4rem">
+          <button class="btn btn-ghost" style="padding:0.3rem 0.6rem;font-size:0.75rem" onclick="openEditModal('${cr.CR_ID}')">✏ Edit</button>
+          <button class="btn btn-danger" style="padding:0.3rem 0.6rem;font-size:0.75rem" onclick="openDeleteModal('${cr.CR_ID}')">🗑</button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function statusBadge(s) {
+  const map = {
+    'Moved To Prod':'moved','Testing In Progress':'progress',
+    'Planned To Move':'planned','Testing Needed':'needed',
+    'On Hold':'hold','Failed':'failed'
+  };
+  const cls = map[s] || 'needed';
+  return `<span class="status-badge status-${cls}">${s}</span>`;
+}
+
+// ── Filters ────────────────────────────────────────────────────
+function applyAdminFilters() {
+  const env  = document.getElementById('aFilterEnv').value;
+  const st   = document.getElementById('aFilterStatus').value;
+  const srch = document.getElementById('aSearchInput').value.toLowerCase();
+  const filtered = allCRs.filter(cr =>
+    (!env || cr.ENVIRONMENT === env) &&
+    (!st  || cr.STATUS === st) &&
+    (!srch || cr.CR_ID.toLowerCase().includes(srch) || cr.CR_NAME.toLowerCase().includes(srch))
+  );
+  renderAdminTable(filtered);
+}
+
+function resetAdminFilters() {
+  document.getElementById('aFilterEnv').value = '';
+  document.getElementById('aFilterStatus').value = '';
+  document.getElementById('aSearchInput').value = '';
+  renderAdminTable(allCRs);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  checkAuth();
+  document.getElementById('aFilterEnv').addEventListener('change', applyAdminFilters);
+  document.getElementById('aFilterStatus').addEventListener('change', applyAdminFilters);
+  document.getElementById('aSearchInput').addEventListener('input', applyAdminFilters);
+});
+
+// ── Add Modal ──────────────────────────────────────────────────
+function openAddModal() {
+  editMode = false; editCrId = '';
+  document.getElementById('modalTitle').textContent = 'Add New CR';
+  document.getElementById('modalIcon').textContent = '➕';
+  document.getElementById('modalSaveBtn').textContent = 'Add CR';
+  clearForm();
+  document.getElementById('fCrId').disabled = false;
+  document.getElementById('crModal').classList.remove('hidden');
+}
+
+function openEditModal(crId) {
+  const cr = allCRs.find(c => c.CR_ID === crId);
+  if (!cr) return;
+  editMode = true; editCrId = crId;
+  document.getElementById('modalTitle').textContent = 'Edit CR';
+  document.getElementById('modalIcon').textContent = '✏️';
+  document.getElementById('modalSaveBtn').textContent = 'Update CR';
+  document.getElementById('fCrId').value = cr.CR_ID;
+  document.getElementById('fCrId').disabled = true;
+  document.getElementById('fCrName').value = cr.CR_NAME;
+  document.getElementById('fDesc').value   = cr.DESCRIPTION || '';
+  document.getElementById('fEnv').value    = cr.ENVIRONMENT;
+  document.getElementById('fGroup').value  = cr.USER_GROUP;
+  document.getElementById('fStatus').value = cr.STATUS;
+  document.getElementById('modalError').textContent = '';
+  document.getElementById('crModal').classList.remove('hidden');
+}
+
+function closeModal() { document.getElementById('crModal').classList.add('hidden'); clearForm(); }
+function clearForm() {
+  ['fCrId','fCrName','fDesc'].forEach(id => document.getElementById(id).value = '');
+  ['fEnv','fGroup','fStatus'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('modalError').textContent = '';
+}
+
+async function saveCR() {
+  const crId   = document.getElementById('fCrId').value.trim();
+  const crName = document.getElementById('fCrName').value.trim();
+  const env    = document.getElementById('fEnv').value;
+  const grp    = document.getElementById('fGroup').value;
+  const status = document.getElementById('fStatus').value;
+  const desc   = document.getElementById('fDesc').value.trim();
+
+  if (!crId || !crName || !env || !grp || !status) {
+    document.getElementById('modalError').textContent = 'All fields marked * are required.';
+    return;
+  }
+
+  const payload = { CR_ID:crId, CR_NAME:crName, DESCRIPTION:desc, ENVIRONMENT:env, USER_GROUP:grp, STATUS:status };
+  const url    = editMode ? `/api/crs/${editCrId}` : '/api/crs';
+  const method = editMode ? 'PUT' : 'POST';
+
+  try {
+    const r = await fetch(url, {
+      method, headers:{'Content-Type':'application/json','X-Admin-Token':adminToken},
+      body: JSON.stringify(payload)
+    });
+    const data = await r.json();
+    if (data.success) {
+      closeModal(); showToast(editMode ? 'CR updated!' : 'CR added!');
+      loadAdminData();
+    } else {
+      document.getElementById('modalError').textContent = data.error || 'Error saving CR.';
+    }
+  } catch(e) {
+    document.getElementById('modalError').textContent = 'Server error.';
+  }
+}
+
+// ── Delete Modal ───────────────────────────────────────────────
+function openDeleteModal(crId) {
+  deleteCrId = crId;
+  document.getElementById('deleteCrIdLabel').textContent = crId;
+  document.getElementById('deleteModal').classList.remove('hidden');
+}
+function closeDeleteModal() { document.getElementById('deleteModal').classList.add('hidden'); }
+
+async function confirmDelete() {
+  try {
+    const r = await fetch(`/api/crs/${deleteCrId}`, {
+      method:'DELETE', headers:{'X-Admin-Token':adminToken}
+    });
+    const data = await r.json();
+    if (data.success) {
+      closeDeleteModal(); showToast('CR deleted!');
+      loadAdminData();
+    }
+  } catch(e) { showToast('Error deleting CR', true); }
+}
+
+// ── Toast ──────────────────────────────────────────────────────
+function showToast(msg, isError=false) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast' + (isError ? ' error' : '');
+  setTimeout(() => t.classList.add('hidden'), 3000);
+}
+</script>
+</body>
+</html>

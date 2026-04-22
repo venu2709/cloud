@@ -1,0 +1,43 @@
+# ── Python ───────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.pyc
+.Python
+env/
+venv/
+.venv/
+*.egg-info/
+dist/
+build/
+
+# ── Flask ────────────────────────────────────────────────
+instance/
+.webassets-cache
+flask_session/
+
+# ── Environment / Secrets ────────────────────────────────
+.env
+.env.*
+secrets.txt
+
+# ── Oracle / DB ──────────────────────────────────────────
+*.dmp
+*.log
+*.trc
+
+# ── OS Files ─────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ── Editor ───────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ── Sensitive Docs (do NOT push to public repo) ──────────
+oracle_db_config.txt
+uat_dashboard_project.txt
